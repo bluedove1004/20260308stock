@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>주식 포트폴리오 관리 & AI 상담</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* Reset & BaseStyles */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #0d1117; color: #c9d1d9; line-height: 1.5; min-width: 320px; }
+    a { color: #58a6ff; text-decoration: none; }
+    button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; font-size: 14px; transition: background-color 0.2s, transform 0.1s; }
+    button:hover { filter: brightness(1.1); }
+    button:active { transform: scale(0.98); }
+    button.primary { background-color: #238636; color: white; }
+    button.danger { background-color: #da3633; color: white; }
+    button.secondary { background-color: #21262d; color: #c9d1d9; border: 1px solid #30363d; }
+    input, select, textarea { width: 100%; padding: 8px 12px; background-color: #0d1117; border: 1px solid #30363d; color: #c9d1d9; border-radius: 6px; font-family: inherit; font-size: 14px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #58a6ff; box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.3); }
+    label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+    
+    /* Utility Classes */
+    .text-success { color: #3fb950; }
+    .text-danger { color: #f85149; }
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 8px; }
+    .gap-4 { gap: 16px; }
+    .mb-4 { margin-bottom: 16px; }
+    .text-right { text-align: right; }
+    
+    /* Layout */
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20px; border-bottom: 1px solid #30363d; margin-bottom: 20px; }
+    h1 { font-size: 24px; color: #c9d1d9; }
+    
+    /* Navigation */
+    nav { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #30363d; }
+    .tab-btn { background: transparent; color: #8b949e; border-radius: 6px 6px 0 0; padding: 12px 20px; border-bottom: 2px solid transparent; font-size: 16px; transition: all 0.2s; }
+    .tab-btn:hover { color: #c9d1d9; background: rgba(177, 186, 196, 0.12); }
+    .tab-btn.active { color: #58a6ff; border-bottom-color: #58a6ff; }
+    
+    /* Cards & Panels */
+    .card { background-color: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    .form-group { margin-bottom: 16px; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid #30363d; }
+    
+    /* Table */
+    .table-container { overflow-x: auto; background-color: #161b22; border: 1px solid #30363d; border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; min-width: 800px; }
+    th { background-color: #0d1117; padding: 12px 16px; border-bottom: 1px solid #30363d; font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+    th:hover { background-color: #21262d; }
+    td { padding: 12px 16px; border-bottom: 1px solid #30363d; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background-color: #21262d; }
+    .table-summary { background-color: #0d1117; font-weight: bold; border-top: 2px solid #30363d; }
+    
+    /* Chart Section */
+    .dashboard-grid { display: grid; grid-template-columns: 1fr; gap: 20px; margin-bottom: 20px; }
+    @media (min-width: 768px) { .dashboard-grid { grid-template-columns: 300px 1fr; } }
+    .chart-container { position: relative; height: 300px; width: 100%; display: flex; justify-content: center; align-items: center; }
+    
+    /* Chat UI */
+    .chat-container { display: flex; flex-direction: column; height: 60vh; max-height: 800px; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    .message { max-width: 80%; padding: 12px 16px; border-radius: 12px; line-height: 1.4; word-break: break-word; }
+    .msg-user { align-self: flex-end; background-color: #238636; color: white; border-bottom-right-radius: 4px; }
+    .msg-ai { align-self: flex-start; background-color: #21262d; border: 1px solid #30363d; color: #c9d1d9; border-bottom-left-radius: 4px; }
+    .msg-system { align-self: center; font-size: 12px; color: #8b949e; background: transparent; border: none; text-align: center; }
+    .chat-input-area { padding: 16px; border-top: 1px solid #30363d; background-color: #161b22; display: flex; gap: 10px; border-radius: 0 0 12px 12px; }
+    .chat-input-area input { flex: 1; }
+    
+    /* Modal */
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(4px); }
+    .modal { background: #161b22; padding: 30px; border-radius: 12px; border: 1px solid #30363d; width: 90%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .modal h2 { margin-bottom: 16px; }
+    
+    /* Animations & Loading */
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .spinner { border: 3px solid rgba(88, 166, 255, 0.2); border-radius: 50%; border-top: 3px solid #58a6ff; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; }
+    .typing-indicator { display: flex; gap: 4px; padding: 12px 16px; align-items: center; }
+    .typing-dot { width: 8px; height: 8px; background: #8b949e; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; }
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <h1>📈 포트폴리오 매니저 & AI 상담</h1>
+      <button id="btn-settings" class="secondary">⚙️ 설정</button>
+    </header>
+
+    <nav>
+      <button class="tab-btn active" data-target="tab-portfolio">포트폴리오</button>
+      <button class="tab-btn" data-target="tab-input">매수 입력</button>
+      <button class="tab-btn" data-target="tab-chat">AI 투자 상담</button>
+    </nav>
+
+    <!-- 탭 1: 포트폴리오 리스트 & 차트 -->
+    <div id="tab-portfolio" class="tab-content card">
+      <div class="dashboard-grid">
+        <div class="chart-container">
+          <canvas id="sectorChart"></canvas>
+        </div>
+        <div>
+          <div class="flex justify-between items-center mb-4">
+            <h2>보유 종목 현황</h2>
+            <div class="flex gap-2">
+              <select id="filter-sector" style="width: 150px;">
+                <option value="all">전체 섹터</option>
+                <!-- JS에서 채움 -->
+              </select>
+              <button id="btn-export-csv" class="secondary">⬇️ CSV 내보내기</button>
+            </div>
+          </div>
+          
+          <div class="table-container">
+            <table id="portfolio-table">
+              <thead>
+                <tr>
+                  <th data-sort="sector">섹터 ↕</th>
+                  <th data-sort="name">종목명 ↕</th>
+                  <th data-sort="date">매수일 ↕</th>
+                  <th data-sort="buyPrice" class="text-right">매수가 ↕</th>
+                  <th data-sort="quantity" class="text-right">수량 ↕</th>
+                  <th data-sort="totalBuy" class="text-right">매수금액 ↕</th>
+                  <th data-sort="currentPrice" class="text-right">현재가 ↕</th>
+                  <th data-sort="evalAmount" class="text-right">평가금액 ↕</th>
+                  <th data-sort="profit" class="text-right">손익금 ↕</th>
+                  <th data-sort="profitRate" class="text-right">수익률 ↕</th>
+                  <th>메모</th>
+                  <th>관리</th>
+                </tr>
+              </thead>
+              <tbody id="portfolio-tbody">
+                <!-- Data goes here -->
+              </tbody>
+              <tfoot id="portfolio-tfoot">
+                <!-- Summary goes here -->
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 탭 2: 매수 입력 폼 -->
+    <div id="tab-input" class="tab-content hidden card">
+      <h2 id="form-title" class="mb-4">새 종목 추가</h2>
+      <form id="stock-form">
+        <input type="hidden" id="edit-id" value="">
+        <div class="grid-form">
+          <div class="form-group">
+            <label for="input-sector">섹터 <span class="text-danger">*</span></label>
+            <select id="input-sector" required>
+              <option value="">선택하세요</option>
+              <option value="IT/반도체">IT/반도체</option>
+              <option value="바이오">바이오</option>
+              <option value="금융">금융</option>
+              <option value="에너지">에너지</option>
+              <option value="소비재">소비재</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="input-name">종목명 <span class="text-danger">*</span></label>
+            <input type="text" id="input-name" required placeholder="예: 삼성전자">
+          </div>
+          <div class="form-group">
+            <label for="input-code">종목 코드</label>
+            <input type="text" id="input-code" placeholder="예: 005930">
+          </div>
+          <div class="form-group">
+            <label for="input-date">매수일 <span class="text-danger">*</span></label>
+            <input type="date" id="input-date" required>
+          </div>
+          <div class="form-group">
+            <label for="input-buyPrice">매수가 (원) <span class="text-danger">*</span></label>
+            <input type="number" id="input-buyPrice" required min="1">
+          </div>
+          <div class="form-group">
+            <label for="input-quantity">수량 (주) <span class="text-danger">*</span></label>
+            <input type="number" id="input-quantity" required min="1">
+          </div>
+          <div class="form-group">
+            <label for="input-currentPrice">현재가 (원) <span class="text-danger">*</span></label>
+            <input type="number" id="input-currentPrice" required min="1" placeholder="초기에는 매수가와 동일">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="input-memo">메모</label>
+          <textarea id="input-memo" rows="3" placeholder="투자 이유 등 메모 사항"></textarea>
+        </div>
+        
+        <div class="form-actions">
+          <button type="button" id="btn-cancel-edit" class="secondary hidden">취소</button>
+          <button type="submit" id="btn-submit-form" class="primary">추가하기</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 탭 3: AI 채팅 -->
+    <div id="tab-chat" class="tab-content hidden card">
+      <div class="chat-container">
+        <div id="chat-messages" class="chat-messages">
+          <!-- Messages go here -->
+          <div class="message msg-system">AI와 투자에 대해 이야기해보세요.<br>포트폴리오 정보가 자동으로 제공됩니다.</div>
+        </div>
+        <form id="chat-form" class="chat-input-area">
+          <input type="text" id="chat-input" placeholder="질문을 입력하세요... (예: 내 포트폴리오 위험도는 어때?)" autocomplete="off">
+          <button type="submit" class="primary" id="btn-send-chat">전송</button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- API Key Modal -->
+  <div id="modal-apikey" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>🔑 설정</h2>
+      <p class="mb-4" style="font-size: 14px; color: #8b949e;">AI 상담 기능을 사용하려면 Gemini API 키가 필요합니다. 키는 브라우저 내부에만 안전하게 저장됩니다.</p>
+      <div class="form-group">
+        <label for="input-apikey">Gemini API Key</label>
+        <input type="password" id="input-apikey" placeholder="AIzaSy...">
+      </div>
+      <div class="flex justify-between mt-4 form-actions">
+        <button id="btn-close-modal" class="secondary">닫기</button>
+        <button id="btn-save-apikey" class="primary">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 주식 포트폴리오 관리 앱
+     * Vanilla JS + localStorage + Chart.js + Gemini API
+     */
+    const App = (function() {
+      // --- Constants & State ---
+      const STORAGE_KEY_RECORDS = 'stock_records';
+      const STORAGE_KEY_APIKEY = 'stock_gemini_key';
+      const STORAGE_KEY_CHAT = 'stock_chat_history';
+      const MODEL_NAME = 'gemini-2.0-flash-preview';
+      const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent`;
+
+      let state = {
+        records: [], // 포트폴리오 데이터
+        chatHistory: [], // 채팅 내역
+        apiKey: '',
+        sortCol: 'date',
+        sortDesc: true,
+        filterSector: 'all',
+        chartInstance: null
+      };
+
+      // --- Storage Helpers ---
+      const storage = {
+        load: (key, fallback) => {
+          try {
+            const data = localStorage.getItem(key);
+            return data ? JSON.parse(data) : fallback;
+          } catch(e) { return fallback; }
+        },
+        save: (key, data) => localStorage.setItem(key, JSON.stringify(data)),
+        getString: (key) => localStorage.getItem(key) || '',
+        saveString: (key, val) => localStorage.setItem(key, val)
+      };
+
+      // --- Utilities ---
+      const utils = {
+        formatMon: (num) => Math.round(Number(num)).toLocaleString('ko-KR'),
+        formatDate: (dateStr) => {
+          if(!dateStr) return '';
+          const d = new Date(dateStr);
+          return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+        },
+        formatRate: (rate) => rate.toFixed(2),
+        generateId: () => Date.now().toString(36) + Math.random().toString(36).substr(2),
+        escapeHtml: (unsafe) => {
+          if(!unsafe) return '';
+          return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+      };
+
+      // --- Initialization ---
+      const init = () => {
+        state.records = storage.load(STORAGE_KEY_RECORDS, []);
+        state.apiKey = storage.getString(STORAGE_KEY_APIKEY);
+        state.chatHistory = storage.load(STORAGE_KEY_CHAT, []);
+        
+        // 오늘 날짜 기본 세팅
+        document.getElementById('input-date').valueAsDate = new Date();
+        
+        initTabs();
+        initEventListeners();
+        renderPortfolio();
+        populateSectorFilter();
+        renderChatHistory();
+
+        // 매수가 입력시 현재가에 자동 복사 (비어있을경우)
+        document.getElementById('input-buyPrice').addEventListener('input', (e) => {
+          const cp = document.getElementById('input-currentPrice');
+          if(!cp.value || cp.dataset.autoFilled === 'true') {
+            cp.value = e.target.value;
+            cp.dataset.autoFilled = 'true';
+          }
+        });
+        document.getElementById('input-currentPrice').addEventListener('input', (e) => {
+          e.target.dataset.autoFilled = 'false';
+        });
+      };
+
+      // --- Navigation ---
+      const initTabs = () => {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            e.target.classList.add('active');
+            const targetId = e.target.dataset.target;
+            document.getElementById(targetId).classList.remove('hidden');
+            
+            if(targetId === 'tab-chat' && !state.apiKey) {
+              openModal();
+            }
+          });
+        });
+      };
+
+      // --- Portfolio Rendering ---
+      const calculateMetrics = (record) => {
+        const totalBuy = record.buyPrice * record.quantity;
+        const evalAmount = record.currentPrice * record.quantity;
+        const profit = evalAmount - totalBuy;
+        const profitRate = totalBuy > 0 ? (profit / totalBuy) * 100 : 0;
+        return { ...record, totalBuy, evalAmount, profit, profitRate };
+      };
+
+      const renderPortfolio = () => {
+        let filtered = state.records;
+        
+        if(state.filterSector !== 'all') {
+          filtered = filtered.filter(r => r.sector === state.filterSector);
+        }
+
+        let enriched = filtered.map(calculateMetrics);
+        
+        // Sorting
+        enriched.sort((a, b) => {
+          let valA = a[state.sortCol]; let valB = b[state.sortCol];
+          if(typeof valA === 'string') valA = valA.toLowerCase();
+          if(typeof valB === 'string') valB = valB.toLowerCase();
+          
+          if(valA < valB) return state.sortDesc ? 1 : -1;
+          if(valA > valB) return state.sortDesc ? -1 : 1;
+          return 0;
+        });
+
+        const tbody = document.getElementById('portfolio-tbody');
+        tbody.innerHTML = '';
+        
+        let sumBuy = 0, sumEval = 0;
+
+        enriched.forEach(row => {
+          sumBuy += row.totalBuy;
+          sumEval += row.evalAmount;
+          
+          const tr = document.createElement('tr');
+          const pColor = row.profit > 0 ? 'text-success' : (row.profit < 0 ? 'text-danger' : '');
+          const sign = row.profit > 0 ? '+' : '';
+          
+          tr.innerHTML = `
+            <td>${utils.escapeHtml(row.sector)}</td>
+            <td><strong>${utils.escapeHtml(row.name)}</strong><br><small style="color:#8b949e">${utils.escapeHtml(row.code || '')}</small></td>
+            <td>${utils.formatDate(row.date)}</td>
+            <td class="text-right">${utils.formatMon(row.buyPrice)}</td>
+            <td class="text-right">${utils.formatMon(row.quantity)}</td>
+            <td class="text-right">${utils.formatMon(row.totalBuy)}</td>
+            <td class="text-right">${utils.formatMon(row.currentPrice)}</td>
+            <td class="text-right">${utils.formatMon(row.evalAmount)}</td>
+            <td class="text-right ${pColor}">${sign}${utils.formatMon(row.profit)}</td>
+            <td class="text-right ${pColor} font-bold">${sign}${utils.formatRate(row.profitRate)}%</td>
+            <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis;" title="${utils.escapeHtml(row.memo)}">${utils.escapeHtml(row.memo)}</td>
+            <td>
+              <button class="secondary" style="padding:4px 8px; font-size:12px; margin-right:4px;" onclick="App.editRecord('${row.id}')">수정</button>
+              <button class="danger" style="padding:4px 8px; font-size:12px;" onclick="App.deleteRecord('${row.id}')">삭제</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        if(enriched.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding: 40px;">데이터가 없습니다. 새로운 종목을 추가해보세요.</td></tr>`;
+        }
+
+        // Summary render
+        const sumProfit = sumEval - sumBuy;
+        const sumRate = sumBuy > 0 ? (sumProfit / sumBuy) * 100 : 0;
+        const sColor = sumProfit > 0 ? 'text-success' : (sumProfit < 0 ? 'text-danger' : '');
+        const sSign = sumProfit > 0 ? '+' : '';
+
+        const tfoot = document.getElementById('portfolio-tfoot');
+        tfoot.innerHTML = `
+          <tr class="table-summary">
+            <td colspan="5">합계 (총 ${enriched.length}종목)</td>
+            <td class="text-right">${utils.formatMon(sumBuy)}</td>
+            <td></td>
+            <td class="text-right">${utils.formatMon(sumEval)}</td>
+            <td class="text-right ${sColor}">${sSign}${utils.formatMon(sumProfit)}</td>
+            <td class="text-right ${sColor}">${sSign}${utils.formatRate(sumRate)}%</td>
+            <td colspan="2"></td>
+          </tr>
+        `;
+
+        renderChart(enriched);
+      };
+
+      const populateSectorFilter = () => {
+        const sectors = [...new Set(state.records.map(r => r.sector))].sort();
+        const select = document.getElementById('filter-sector');
+        const currentVal = select.value;
+        select.innerHTML = '<option value="all">전체 섹터</option>';
+        sectors.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s; opt.textContent = s;
+          select.appendChild(opt);
+        });
+        select.value = sectors.includes(currentVal) ? currentVal : 'all';
+      };
+
+      // --- Chart.js ---
+      const renderChart = (data) => {
+        const sectorData = {};
+        data.forEach(r => {
+          sectorData[r.sector] = (sectorData[r.sector] || 0) + r.totalBuy;
+        });
+
+        const labels = Object.keys(sectorData);
+        const values = Object.values(sectorData);
+        const total = values.reduce((a, b) => a + b, 0);
+        
+        // Colors palette
+        const bgColor = [
+          'rgba(54, 162, 235, 0.8)', 'rgba(255, 99, 132, 0.8)', 'rgba(75, 192, 192, 0.8)',
+          'rgba(255, 206, 86, 0.8)', 'rgba(153, 102, 255, 0.8)', 'rgba(255, 159, 64, 0.8)',
+          'rgba(199, 199, 199, 0.8)'
+        ];
+
+        const ctx = document.getElementById('sectorChart').getContext('2d');
+        
+        if(state.chartInstance) {
+          state.chartInstance.destroy();
+        }
+
+        if(data.length === 0 || total === 0) {
+           return; // Don't draw empty chart
+        }
+
+        state.chartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: labels,
+            datasets: [{
+              data: values,
+              backgroundColor: bgColor,
+              borderColor: '#161b22',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            color: '#c9d1d9',
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { color: '#c9d1d9' }
+              },
+              tooltip: {
+                callbacks: {
+                  label: function(context) {
+                    const val = context.raw;
+                    const p = ((val / total) * 100).toFixed(1);
+                    return `${context.label}: ${utils.formatMon(val)}원 (${p}%)`;
+                  }
+                }
+              }
+            },
+            onClick: (e, elements) => {
+              if (elements.length > 0) {
+                const idx = elements[0].index;
+                const sector = state.chartInstance.data.labels[idx];
+                document.getElementById('filter-sector').value = sector;
+                state.filterSector = sector;
+                renderPortfolio();
+              }
+            }
+          }
+        });
+      };
+
+      // --- Action Handlers ---
+      const handleFormSubmit = (e) => {
+        e.preventDefault();
+        
+        const id = document.getElementById('edit-id').value;
+        const newRecord = {
+          id: id || utils.generateId(),
+          sector: document.getElementById('input-sector').value,
+          name: document.getElementById('input-name').value.trim(),
+          code: document.getElementById('input-code').value.trim(),
+          date: document.getElementById('input-date').value,
+          buyPrice: Number(document.getElementById('input-buyPrice').value),
+          quantity: Number(document.getElementById('input-quantity').value),
+          currentPrice: Number(document.getElementById('input-currentPrice').value),
+          memo: document.getElementById('input-memo').value.trim(),
+        };
+
+        if(id) {
+          // Update
+          state.records = state.records.map(r => r.id === id ? newRecord : r);
+        } else {
+          // Add
+          state.records.push(newRecord);
+        }
+
+        storage.save(STORAGE_KEY_RECORDS, state.records);
+        resetForm();
+        populateSectorFilter();
+        renderPortfolio();
+        
+        // Go back to portfolio tab
+        document.querySelector('[data-target="tab-portfolio"]').click();
+      };
+
+      const editRecord = (id) => {
+        const record = state.records.find(r => r.id === id);
+        if(!record) return;
+
+        document.getElementById('edit-id').value = record.id;
+        document.getElementById('input-sector').value = record.sector;
+        document.getElementById('input-name').value = record.name;
+        document.getElementById('input-code').value = record.code;
+        document.getElementById('input-date').value = record.date;
+        document.getElementById('input-buyPrice').value = record.buyPrice;
+        document.getElementById('input-quantity').value = record.quantity;
+        document.getElementById('input-currentPrice').value = record.currentPrice;
+        document.getElementById('input-memo').value = record.memo;
+        
+        document.getElementById('form-title').textContent = '종목 수정';
+        document.getElementById('btn-submit-form').textContent = '수정 완료';
+        document.getElementById('btn-cancel-edit').classList.remove('hidden');
+        
+        // Switch to input tab
+        document.querySelector('[data-target="tab-input"]').click();
+      };
+
+      const deleteRecord = (id) => {
+        if(confirm('정말 삭제하시겠습니까?')) {
+          state.records = state.records.filter(r => r.id !== id);
+          storage.save(STORAGE_KEY_RECORDS, state.records);
+          populateSectorFilter();
+          renderPortfolio();
+        }
+      };
+
+      const resetForm = () => {
+        document.getElementById('stock-form').reset();
+        document.getElementById('edit-id').value = '';
+        document.getElementById('input-date').valueAsDate = new Date();
+        document.getElementById('input-currentPrice').dataset.autoFilled = 'false';
+        
+        document.getElementById('form-title').textContent = '새 종목 추가';
+        document.getElementById('btn-submit-form').textContent = '추가하기';
+        document.getElementById('btn-cancel-edit').classList.add('hidden');
+      };
+
+      const exportCSV = () => {
+        const headers = ['섹터', '종목명', '종목코드', '매수일', '매수가', '수량', '현재가', '메모'];
+        const csvRows = [headers.join(',')];
+        
+        state.records.forEach(r => {
+          const m = r.memo ? `"${r.memo.replace(/"/g, '""')}"` : '';
+          const row = [r.sector, r.name, r.code, r.date, r.buyPrice, r.quantity, r.currentPrice, m];
+          csvRows.push(row.join(','));
+        });
+
+        const BOM = '\uFEFF';
+        const blob = new Blob([BOM + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `portfolio_${new Date().toISOString().slice(0,10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      // --- Sorting & Filtering ---
+      const handleSort = (e) => {
+        const th = e.target.closest('th');
+        if(!th || !th.dataset.sort) return;
+        
+        const col = th.dataset.sort;
+        if(state.sortCol === col) {
+          state.sortDesc = !state.sortDesc;
+        } else {
+          state.sortCol = col;
+          state.sortDesc = true;
+        }
+        renderPortfolio();
+      };
+
+      // --- Modal (API Key) ---
+      const openModal = () => {
+        document.getElementById('input-apikey').value = state.apiKey;
+        document.getElementById('modal-apikey').classList.remove('hidden');
+      };
+      
+      const closeModal = () => document.getElementById('modal-apikey').classList.add('hidden');
+      
+      const saveApiKey = () => {
+        const val = document.getElementById('input-apikey').value.trim();
+        state.apiKey = val;
+        storage.saveString(STORAGE_KEY_APIKEY, val);
+        closeModal();
+      };
+
+      // --- AI Chat (Gemini) ---
+      const buildSystemPrompt = () => {
+        let totalBuy = 0; let totalEval = 0;
+        const items = state.records.map(r => {
+          const tb = r.buyPrice * r.quantity;
+          const ev = r.currentPrice * r.quantity;
+          totalBuy += tb; totalEval += ev;
+          const rate = tb > 0 ? ((ev - tb)/tb)*100 : 0;
+          return `- ${r.name}(${r.sector}): ${r.quantity}주, 매수가 ${utils.formatMon(r.buyPrice)}원, 현재가 ${utils.formatMon(r.currentPrice)}원 (수익률 ${utils.formatRate(rate)}%)`;
+        }).join('\n');
+
+        const sumRate = totalBuy > 0 ? ((totalEval - totalBuy)/totalBuy)*100 : 0;
+        
+        return `당신은 친절하고 전문적인 주식 투자 상담 AI입니다.
+        
+[현재 포트폴리오 현황]
+- 총 ${state.records.length}종목
+- 총 매수금액: ${utils.formatMon(totalBuy)}원
+- 총 평가금액: ${utils.formatMon(totalEval)}원
+- 전체 수익률: ${utils.formatRate(sumRate)}%
+
+[보유 종목 상세]
+${items}
+
+주의사항: 
+1. 위 정보를 바탕으로 사용자의 질문에 답하세요.
+2. 특정 종목에 대한 직접적인 매수/매도 추천은 삼가고, 분산투자, 리스크 관리 등 객관적인 정보와 원칙 위주로 조언하세요.
+3. 친절하고 간결하게 답변하세요. 마크다운을 사용하여 가독성을 높이세요.`;
+      };
+
+      const renderChatHistory = () => {
+        const container = document.getElementById('chat-messages');
+        // Keep system message
+        const sysMsg = container.querySelector('.msg-system');
+        container.innerHTML = '';
+        if(sysMsg) container.appendChild(sysMsg);
+        
+        state.chatHistory.forEach(msg => appendMessageUI(msg.role, msg.parts[0].text, false));
+        container.scrollTop = container.scrollHeight;
+      };
+
+      const appendMessageUI = (role, text, isHtml = false) => {
+        const container = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.className = `message ${role === 'user' ? 'msg-user' : 'msg-ai'}`;
+        
+        if(isHtml) {
+          div.innerHTML = text; // Simple markdown parsing is needed for real app, here we just output text
+        } else {
+          // Very basic formatting for text
+          div.innerHTML = utils.escapeHtml(text).replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        }
+        
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+      };
+
+      const showTypingIndicator = () => {
+        const container = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.id = 'typing-indicator';
+        div.className = 'message msg-ai typing-indicator';
+        div.innerHTML = '<div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>';
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+      };
+      
+      const removeTypingIndicator = () => {
+        const ind = document.getElementById('typing-indicator');
+        if(ind) ind.remove();
+      };
+
+      const sendChat = async (e) => {
+        e.preventDefault();
+        if(!state.apiKey) {
+          alert('설정에서 API 키를 먼저 입력해주세요.');
+          openModal();
+          return;
+        }
+
+        const input = document.getElementById('chat-input');
+        const text = input.value.trim();
+        if(!text) return;
+
+        input.value = '';
+        input.disabled = true;
+        document.getElementById('btn-send-chat').disabled = true;
+
+        appendMessageUI('user', text);
+        
+        const userMsg = { role: 'user', parts: [{ text }] };
+        const reqMessages = [...state.chatHistory, userMsg];
+        
+        // Append locally temporarily
+        state.chatHistory.push(userMsg);
+        storage.save(STORAGE_KEY_CHAT, state.chatHistory);
+
+        showTypingIndicator();
+
+        try {
+          const response = await fetch(`${API_URL}?key=${state.apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: buildSystemPrompt() }] },
+              contents: reqMessages
+            })
+          });
+
+          const data = await response.json();
+          removeTypingIndicator();
+
+          if(data.error) throw new Error(data.error.message);
+          
+          if(data.candidates && data.candidates.length > 0) {
+            const aiText = data.candidates[0].content.parts[0].text;
+            const aiMsg = { role: 'model', parts: [{ text: aiText }] };
+            
+            state.chatHistory.push(aiMsg);
+            storage.save(STORAGE_KEY_CHAT, state.chatHistory);
+            appendMessageUI('model', aiText);
+          }
+
+        } catch(error) {
+          removeTypingIndicator();
+          console.error('API Error:', error);
+          const errMsg = `오류가 발생했습니다: ${error.message}`;
+          appendMessageUI('model', `<span class="text-danger">${errMsg}</span>`, true);
+          // Pop user message on failure so it's not saved permanently leading to unbalanced turn logic
+          state.chatHistory.pop(); 
+          storage.save(STORAGE_KEY_CHAT, state.chatHistory);
+        } finally {
+          input.disabled = false;
+          input.focus();
+          document.getElementById('btn-send-chat').disabled = false;
+        }
+      };
+
+
+      // --- Event Listener Registration ---
+      const initEventListeners = () => {
+        document.getElementById('stock-form').addEventListener('submit', handleFormSubmit);
+        document.getElementById('btn-cancel-edit').addEventListener('click', resetForm);
+        document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+        document.getElementById('filter-sector').addEventListener('change', (e) => {
+          state.filterSector = e.target.value;
+          renderPortfolio();
+        });
+        document.querySelector('thead').addEventListener('click', handleSort);
+        
+        // Modal
+        document.getElementById('btn-settings').addEventListener('click', openModal);
+        document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+        document.getElementById('btn-save-apikey').addEventListener('click', saveApiKey);
+        
+        // Chat
+        document.getElementById('chat-form').addEventListener('submit', sendChat);
+      };
+
+      // Expose public methods
+      return { init, editRecord, deleteRecord };
+    })();
+
+    // Run when DOM is ready
+    document.addEventListener('DOMContentLoaded', App.init);
+  </script>
+</body>
+</html>
